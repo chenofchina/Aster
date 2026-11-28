@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.8
+
+- Sign release APKs with an offline project release key (keystore is not in the repository).
+- Keep debug signing as the fallback for builds without `ASTER_KEYSTORE` environment variables.
+
 ## 1.0.7
 
 - Expand the foreground status-bar notification with live download/upload speed, session traffic, active connections, process memory, current node and mode.

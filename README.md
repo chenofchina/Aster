@@ -70,7 +70,7 @@ AsterVpnService (VpnService, foreground, specialUse)
 adb install -r Aster-<version>-arm64-v8a-release.apk
 ```
 
-首次连接会请求系统 VPN 授权；Android 13+ 还会请求通知权限（前台服务通知）。发布 APK 目前使用 debug 签名，仅用于测试，不应作为正式商店包分发。
+首次连接会请求系统 VPN 授权；Android 13+ 还会请求通知权限（前台服务通知）。1.0.8 的 release APK 使用离线项目 release key 签名；仓库不包含 keystore，没有签名环境变量的本地构建会回退到 debug 签名。
 
 ## 构建
 
@@ -84,6 +84,18 @@ adb install -r Aster-<version>-arm64-v8a-release.apk
 ```
 
 `app/libs/libclash.aar` 约 91 MB，已随仓库提供；`app/src/main/assets/geodata/` 包含 `Country.mmdb` 与 `GeoSite.dat`。Gradle 依赖使用阿里云镜像，发行包使用华为云镜像。
+
+发布签名通过环境变量提供，keystore 不进入仓库：
+
+```bash
+export ASTER_KEYSTORE=/secure/path/aster-release.jks
+export ASTER_STORE_PASSWORD='...'
+export ASTER_KEY_ALIAS=aster
+export ASTER_KEY_PASSWORD='...'
+./gradlew :app:assembleRelease --no-daemon
+```
+
+未设置这些变量时，`assembleRelease` 仍可构建，但会使用 debug 签名，仅适合本地测试。
 
 ## 使用
 
@@ -116,7 +128,7 @@ adb install -r Aster-<version>-arm64-v8a-release.apk
 
 - arm64 真机上的网络、功耗、厂商 ROM 兼容性未由发布者逐项验收。
 - 所有机场/所有非标准 YAML 变体不可能穷举；未覆盖的格式会由内核校验拒绝并报错。
-- 发布 APK 仍为 debug 签名；正式分发前需要作者提供 release keystore。
+- 发布 APK 使用离线 release key 签名；keystore 不在仓库中，作者需自行备份。
 - Go Heap/GC 指标当前无法从 libclash 获取，UI 显示“不可用”。
 
 ## 已知限制

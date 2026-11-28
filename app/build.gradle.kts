@@ -12,8 +12,8 @@ android {
         applicationId = "dev.aster.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.0.7"
+        versionCode = 11
+        versionName = "1.0.8"
     }
 
     splits {
@@ -25,11 +25,29 @@ android {
         }
     }
 
+    signingConfigs {
+        // Release signing is supplied from the environment so the keystore never
+        // lives in the repository. Without these variables, local builds fall
+        // back to the Android debug key.
+        val storePath = System.getenv("ASTER_KEYSTORE")
+        val storePassword = System.getenv("ASTER_STORE_PASSWORD")
+        if (!storePath.isNullOrBlank() && !storePassword.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(storePath)
+                this.storePassword = storePassword
+                keyAlias = System.getenv("ASTER_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "aster"
+                keyPassword = System.getenv("ASTER_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+                    ?: storePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
