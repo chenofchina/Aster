@@ -715,7 +715,7 @@ fun defaultTextStyle(): TextStyle = LocalTextStyle.current.copy(fontSize = 14.sp
 
 fun Modifier.clickableRow(onClick: () -> Unit): Modifier = this.composed {
     clickable(
-        interactionSource = MutableInteractionSource(),
+        interactionSource = remember { MutableInteractionSource() },
         indication = null,
         onClick = onClick,
     )
