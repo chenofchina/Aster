@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.aar binary
+*.jar binary
+*.so binary
+*.mmdb binary
+*.dat binary
+gradlew text eol=lf

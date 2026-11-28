@@ -1,0 +1,39 @@
+# Gradle / Android
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.iml
+
+# IDE
+.idea/
+*.hprof
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Signing and secrets
+keystore/
+*.jks
+*.keystore
+signing.properties
+secrets.properties
+*.pem
+*.p12
+
+# Build outputs and local test payloads
+dist/
+*.apk
+*.aab
+*.zip
+*.log
+
+# Local test artifacts (never commit subscription payloads, screenshots dumps or keys)
+tools/
+shots/
+demo/
+*.bin
