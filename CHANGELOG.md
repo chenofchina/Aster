@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.7
+
+- Expand the foreground status-bar notification with live download/upload speed, session traffic, active connections, process memory, current node and mode.
+- Add notification actions: **Open** and **Disconnect**.
+- Resolve nested proxy groups to the actual selected node for the notification title.
+- Refresh the notification every 2 seconds while connected; skip updates when notifications are disabled.
+
 ## 1.0.6
 
 - Add an in-app memory panel: process RSS, VSS, PSS, Java heap, native PSS, and explicit “unavailable” rows for Go Heap/GC (not exposed by libclash).

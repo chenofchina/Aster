@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dev.aster.app.MainActivity
@@ -27,7 +28,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.util.Locale
 
 object VpnState {
     var connected by mutableStateOf(false)
@@ -60,6 +65,7 @@ class AsterVpnService : VpnService() {
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
+    private var statusJob: Job? = null
     private var tun: ParcelFileDescriptor? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -127,6 +133,7 @@ class AsterVpnService : VpnService() {
                     VpnState.connected = true
                     VpnState.starting = false
                 }
+                startStatusUpdates()
             } catch (t: Throwable) {
                 Core.stopTun()
                 runCatching { tun?.close() }
@@ -171,6 +178,7 @@ class AsterVpnService : VpnService() {
     }
 
     private fun shutdown() {
+        statusJob?.cancel()
         Core.stopTun()
         runCatching { tun?.close() }
         tun = null
@@ -188,6 +196,7 @@ class AsterVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        statusJob?.cancel()
         job?.cancel()
         super.onDestroy()
     }
@@ -200,6 +209,21 @@ class AsterVpnService : VpnService() {
             NotificationManager.IMPORTANCE_LOW,
         ).apply { setShowBadge(false) }
         manager.createNotificationChannel(channel)
+    }
+
+    private fun startStatusUpdates() {
+        statusJob?.cancel()
+        statusJob = scope.launch {
+            while (isActive) {
+                if (NotificationManagerCompat.from(this@AsterVpnService).areNotificationsEnabled()) {
+                    runCatching {
+                        NotificationManagerCompat.from(this@AsterVpnService)
+                            .notify(NOTIFICATION_ID, buildNotification())
+                    }
+                }
+                delay(2_000)
+            }
+        }
     }
 
     private fun buildNotification(): Notification {
@@ -215,15 +239,102 @@ class AsterVpnService : VpnService() {
             Intent(this, AsterVpnService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+
+        val connected = VpnState.connected
+        val now = runCatching { Core.queryNow() }.getOrNull()
+        val total = runCatching { Core.queryTotal() }.getOrNull()
+        val connections = runCatching { Core.queryConnectionCount() }.getOrDefault(0)
+        val memory = runCatching { Core.queryMemory() }.getOrDefault(0L)
+        val mode = runCatching { Core.queryMode() }.getOrDefault("rule")
+        val node = if (connected) currentNode() else null
+
+        val title = when {
+            !connected -> "Aster · 正在连接"
+            node != null -> "Aster · $node"
+            else -> "Aster · 已连接"
+        }
+        val content = if (connected && now != null) {
+            "↓ ${rate(now.download)}  ↑ ${rate(now.upload)}  ·  $connections 连接"
+        } else {
+            "VPN 已启用"
+        }
+        val bigText = buildString {
+            append("模式：").append(modeLabel(mode)).append('\n')
+            if (node != null) append("当前节点：").append(node).append('\n')
+            if (now != null) {
+                append("实时速度：↓ ").append(rate(now.download))
+                    .append("  ↑ ").append(rate(now.upload)).append('\n')
+            }
+            if (total != null) {
+                append("本次流量：↓ ").append(size(total.download))
+                    .append("  ↑ ").append(size(total.upload)).append('\n')
+            }
+            append("活动连接：").append(connections).append('\n')
+            append("进程内存：").append(size(memory))
+        }
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_aster)
-            .setContentTitle("Aster")
-            .setContentText("VPN 已启用")
+            .setContentTitle(title)
+            .setContentText(content)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
+            .setSubText("Mihomo ${Core.coreVersion}")
             .setOngoing(true)
             .setShowWhen(false)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
             .setContentIntent(pending)
+            .addAction(0, "打开", pending)
             .addAction(0, "断开", stop)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
+    }
+
+    private fun currentNode(): String? {
+        return runCatching {
+            val proxies = Core.queryProxies().optJSONObject("proxies") ?: return null
+            val names = proxies.keys().asSequence().toList()
+            val byName = names.mapNotNull { name ->
+                proxies.optJSONObject(name)?.let { name to it }
+            }.toMap()
+            val groups = setOf("selector", "urltest", "fallback", "loadbalance", "relay")
+
+            fun resolve(name: String, depth: Int = 0): String {
+                val proxy = byName[name] ?: return name
+                if (depth >= 5 || proxy.optString("type").lowercase() !in groups) return name
+                val next = proxy.optString("now")
+                return if (next.isBlank() || next == name) name else resolve(next, depth + 1)
+            }
+
+            for (name in names) {
+                if (name.equals("GLOBAL", ignoreCase = true)) continue
+                val proxy = byName[name] ?: continue
+                if (!proxy.optString("type").equals("selector", ignoreCase = true)) continue
+                val now = proxy.optString("now")
+                if (now.isBlank() || now.equals("DIRECT", true) || now.equals("REJECT", true)) continue
+                return resolve(now)
+            }
+            null
+        }.getOrNull()
+    }
+
+    private fun modeLabel(mode: String): String = when (mode.lowercase()) {
+        "global" -> "全局"
+        "direct" -> "直连"
+        else -> "规则"
+    }
+
+    private fun rate(bytes: Long): String = when {
+        bytes >= 1024 * 1024 -> String.format(Locale.US, "%.1f MB/s", bytes / 1048576.0)
+        bytes >= 1024 -> String.format(Locale.US, "%.1f KB/s", bytes / 1024.0)
+        else -> "$bytes B/s"
+    }
+
+    private fun size(bytes: Long): String = when {
+        bytes >= 1024L * 1024 * 1024 -> String.format(Locale.US, "%.2f GB", bytes / 1073741824.0)
+        bytes >= 1024 * 1024 -> String.format(Locale.US, "%.1f MB", bytes / 1048576.0)
+        bytes >= 1024 -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
+        else -> "$bytes B"
     }
 }

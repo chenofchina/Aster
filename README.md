@@ -22,6 +22,7 @@ HTML 交互原型保存在 [`design/aster-ui-demo.html`](design/aster-ui-demo.ht
 
 - **真实内核**：Mihomo v1.19.33 通过 AndroidLibClashLite 以 JNI 嵌入应用进程，TUN 由 Android `VpnService` 创建并把 fd 交给内核。
 - **首页**：连接状态、当前节点、上下行速率、活动连接、进程内存、模式切换。
+- **状态栏**：前台通知显示当前节点、实时上下行、本次流量、活动连接、进程内存和模式，并提供「打开」「断开」操作。
 - **代理**：读取内核代理组/节点，Selector 手动切换，URLTest/Fallback 只读，分组延迟测速。
 - **连接**：真实 TCP/UDP 连接、规则、链路、上下行、时长；支持单条/全部断开。
 - **配置**：订阅 URL、SAF 文件、`clash://` 导入；更新、切换、删除；订阅流量/到期信息。
