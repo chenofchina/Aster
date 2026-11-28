@@ -2,8 +2,6 @@
 
 Aster 是一个基于嵌入式 [Mihomo](https://github.com/MetaCubeX/mihomo) 内核的 Android 代理客户端原型，使用 Kotlin + Jetpack Compose 构建，界面遵循 Material 3 Expressive，强调青绿色强调色与深色/浅色主题。
 
-> **AI 辅助开发说明**：本项目的 PRD 与验收由项目作者完成；HTML UI Demo 使用 Claude 辅助生成；Kotlin 业务逻辑使用 DeepSeek 辅助生成和整合；代理核心使用现成的开源 Mihomo，不重复实现代理协议。项目作者负责实际运行、订阅测试与发布决策。
-
 ## 截图
 
 截图为模拟器上的真实运行画面，使用仓库内的演示配置（示例节点、TEST-NET 地址），不包含任何真实订阅或节点凭据。

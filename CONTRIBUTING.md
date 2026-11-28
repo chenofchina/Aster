@@ -1,6 +1,6 @@
 # Contributing to Aster
 
-Thanks for taking a look at Aster. This is an AI-assisted prototype, not a finished commercial product. Small, focused changes are much easier to review than large rewrites.
+Thanks for taking a look at Aster. This is a prototype, not a finished commercial product. Small, focused changes are much easier to review than large rewrites.
 
 ## Reporting a bug
 
